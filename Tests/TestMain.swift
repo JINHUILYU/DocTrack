@@ -25,6 +25,7 @@ struct DocTrackTestRunner {
         try testCSVGB18030EncodingSupport()
         try testGitLifecycleRollbackAndLosslessBinary()
         try testUpdaterVersionAndChecksumVerification()
+        try testSnapshotWatcherAPFSAndUnicodeNormalization()
 
         print("✅ All \(passedCount) assertions passed.")
     }
@@ -293,5 +294,22 @@ struct DocTrackTestRunner {
         let parsedStar = Updater.parseSHA256(from: sumsText, fileName: "OtherAsset.zip")
         expect(parsedStar == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "应兼容带 * 二进制标记的 shasum 行")
         expect(Updater.parseSHA256(from: sumsText, fileName: "Missing.zip") == nil, "不存在的文件名应返回 nil")
+    }
+
+    // 9. FSEvents APFS /System/Volumes/Data 路径剥离与 NFD 中文路径归一化测试
+    static func testSnapshotWatcherAPFSAndUnicodeNormalization() throws {
+        let nfcRoot = SnapshotWatcher.normalizeCanonicalPath("/Users/jinhui/Documents/DocTrack示例文档库")
+        // 模拟 macOS FSEvents 回调传来的 /System/Volumes/Data 前缀 + NFD 分解态编码路径
+        let nfdAPFSEvent = "/System/Volumes/Data/Users/jinhui/Documents/DocTrack示例文档库/系统需求规格说明书.docx".decomposedStringWithCanonicalMapping
+        let parsed = SnapshotWatcher.extractRelativeDocumentPath(eventPath: nfdAPFSEvent, normalizedRoot: nfcRoot)
+        expect(parsed.relativePath == "系统需求规格说明书.docx", "应跨越 /System/Volumes/Data 与 NFD 编码准确提取相对路径")
+
+        let lockEvent = "/System/Volumes/Data/Users/jinhui/Documents/DocTrack示例文档库/~$系统需求规格说明书.docx"
+        let parsedLock = SnapshotWatcher.extractRelativeDocumentPath(eventPath: lockEvent, normalizedRoot: nfcRoot)
+        expect(parsedLock.relativePath == nil && !parsedLock.isRootDirectoryEvent, "~$ Office 临时锁文件应被静默忽略")
+
+        let rootSwapEvent = "/System/Volumes/Data/Users/jinhui/Documents/DocTrack示例文档库/"
+        let parsedRoot = SnapshotWatcher.extractRelativeDocumentPath(eventPath: rootSwapEvent, normalizedRoot: nfcRoot)
+        expect(parsedRoot.isRootDirectoryEvent, "根目录级原子重命名事件应标记为需要重扫目录")
     }
 }

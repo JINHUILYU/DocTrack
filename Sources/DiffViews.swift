@@ -421,7 +421,7 @@ private struct ModifiedWordTableCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(diff.rows.enumerated()), id: \.element.id) { idx, row in
                         if !onlyShowChanges || idx == 0 || row.kind != .unchanged {
-                            HStack(spacing: 0) {
+                            HStack(alignment: .top, spacing: 0) {
                                 Text(rowPrefix(row.kind))
                                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                                     .foregroundStyle(rowColor(row.kind))
@@ -433,7 +433,7 @@ private struct ModifiedWordTableCard: View {
                                         segments: cell.segments,
                                         font: .system(size: 12.5, weight: idx == 0 ? .semibold : .regular)
                                     )
-                                    .frame(width: 175, alignment: .topLeading)
+                                    .frame(width: 210, alignment: .topLeading)
                                     .padding(7)
                                     .background(cell.isChanged && row.kind == .modified ? DiffPalette.modifiedCellBg : Color.clear)
                                     .border(Color.primary.opacity(0.08), width: 0.5)

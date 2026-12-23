@@ -13,6 +13,7 @@ ENGINE_SOURCES=(
     Sources/SpreadsheetParser.swift
     Sources/SpreadsheetDiffEngine.swift
     Sources/GitService.swift
+    Sources/SnapshotWatcher.swift
     Sources/HTMLReportExporter.swift
     Sources/DemoGenerator.swift
     Sources/Updater.swift

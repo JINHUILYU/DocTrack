@@ -77,7 +77,15 @@ public final class AppViewModel: ObservableObject {
     @Published public var rollbackConfirmRevision: DocumentRevision?
     @Published public var backupBeforeRollback: Bool = true
 
+    private struct DiskFileFingerprint: Equatable {
+        let modificationTimeInterval: TimeInterval
+        let fileSize: UInt64
+    }
+
     private var watcher: SnapshotWatcher?
+    private var appActiveObserver: NSObjectProtocol?
+    private var diskPollTimer: Timer?
+    private var lastKnownDiskFingerprints: [String: DiskFileFingerprint] = [:]
     private var diffTaskGeneration: Int = 0
     private var cachedOldWorkbook: SpreadsheetWorkbook?
     private var cachedNewWorkbook: SpreadsheetWorkbook?
@@ -89,10 +97,33 @@ public final class AppViewModel: ObservableObject {
         let savedRecents = UserDefaults.standard.stringArray(forKey: recentFoldersDefaultsKey) ?? []
         self.recentFolders = savedRecents.filter { FileManager.default.fileExists(atPath: $0) }
 
+        appActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.pollDiskChangesIfNeeded()
+            }
+        }
+
+        diskPollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.pollDiskChangesIfNeeded()
+            }
+        }
+
         if let lastPath = UserDefaults.standard.string(forKey: lastOpenedFolderKey),
            FileManager.default.fileExists(atPath: lastPath) {
             openFolder(URL(fileURLWithPath: lastPath))
         }
+    }
+
+    deinit {
+        if let obs = appActiveObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        diskPollTimer?.invalidate()
     }
 
     // MARK: - Folder & Repository Lifecycle
@@ -137,6 +168,7 @@ public final class AppViewModel: ObservableObject {
             self.nonRepoDetectedDocs = []
             loadAutoSnapshotPreference(for: root)
             recordRecentFolder(root)
+            lastKnownDiskFingerprints = captureDiskFingerprints(in: root)
             startWatching(directory: root)
             refreshRepositoryState(preferredDocName: focusDocumentName)
         } else {
@@ -438,6 +470,19 @@ public final class AppViewModel: ObservableObject {
         recomputeDiff()
     }
 
+    /// 当前选中文档在磁盘存在未提交修改，但用户当前对比视图停留在两个历史提交版本之间
+    public var selectedDocumentHasHiddenWorkingChanges: Bool {
+        guard let doc = selectedDocumentPath else { return false }
+        guard baseRevision != .workingTree && targetRevision != .workingTree else { return false }
+        return workingChanges.contains(where: { $0.relativePath == doc })
+    }
+
+    public func switchToLatestWorkingChanges() {
+        guard let doc = selectedDocumentPath else { return }
+        sidebarSection = .changes
+        selectWorkingChangeDocument(doc)
+    }
+
     // MARK: - Asynchronous Semantic Diff Execution
 
     public func recomputeDiff() {
@@ -728,24 +773,68 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - FSEvents Live Refresh & Auto-Snapshot
+    // MARK: - FSEvents + Disk Fingerprint Live Refresh & Auto-Snapshot
 
     private func startWatching(directory: URL) {
         watcher?.stop()
-        watcher = SnapshotWatcher(directoryURL: directory, debounceInterval: 2.2) { [weak self] settledPaths in
+        watcher = SnapshotWatcher(directoryURL: directory, debounceInterval: 0.8) { [weak self] settledPaths in
             Task { @MainActor in
-                self?.handleFilesystemSettled(settledPaths)
+                self?.handleExternalDiskChanges(hintPaths: settledPaths)
             }
         }
     }
 
-    private func handleFilesystemSettled(_ settledPaths: [String]) {
+    public func pollDiskChangesIfNeeded() {
         guard isGitRepository, let root = repoRootURL else { return }
+        let currentFingerprints = captureDiskFingerprints(in: root)
+        guard currentFingerprints != lastKnownDiskFingerprints else { return }
+
+        var changedPaths: [String] = []
+        let allKeys = Set(lastKnownDiskFingerprints.keys).union(currentFingerprints.keys)
+        for path in allKeys where lastKnownDiskFingerprints[path] != currentFingerprints[path] {
+            changedPaths.append(path)
+        }
+        lastKnownDiskFingerprints = currentFingerprints
+        handleExternalDiskChanges(hintPaths: changedPaths.sorted(), fingerprintsAlreadyUpdated: true)
+    }
+
+    private func captureDiskFingerprints(in root: URL) -> [String: DiskFileFingerprint] {
+        let docs = GitService.scanNonRepoDocuments(in: root)
+        let fm = FileManager.default
+        var map: [String: DiskFileFingerprint] = [:]
+        map.reserveCapacity(docs.count)
+        for rel in docs {
+            let fullPath = root.appendingPathComponent(rel).path
+            if let attrs = try? fm.attributesOfItem(atPath: fullPath) {
+                let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+                let size = (attrs[.size] as? NSNumber)?.uint64Value ?? 0
+                map[rel] = DiskFileFingerprint(modificationTimeInterval: mtime, fileSize: size)
+            }
+        }
+        return map
+    }
+
+    private func handleExternalDiskChanges(hintPaths: [String], fingerprintsAlreadyUpdated: Bool = false) {
+        guard isGitRepository, let root = repoRootURL else { return }
+
+        var changedPaths = hintPaths
+        if !fingerprintsAlreadyUpdated {
+            let latest = captureDiskFingerprints(in: root)
+            if latest != lastKnownDiskFingerprints {
+                let allKeys = Set(lastKnownDiskFingerprints.keys).union(latest.keys)
+                let diffKeys = allKeys.filter { lastKnownDiskFingerprints[$0] != latest[$0] }
+                if !diffKeys.isEmpty {
+                    changedPaths = Array(Set(changedPaths).union(diffKeys)).sorted()
+                }
+                lastKnownDiskFingerprints = latest
+            }
+        }
 
         if autoSnapshotEnabled {
             let currentDirty = (try? GitService.workingTreeChanges(repoRoot: root)) ?? []
             let dirtySet = Set(currentDirty.map(\.relativePath))
-            let autoTargets = settledPaths.filter { dirtySet.contains($0) }
+            let candidates = changedPaths.isEmpty ? Array(dirtySet) : changedPaths
+            let autoTargets = candidates.filter { dirtySet.contains($0) }
 
             if !autoTargets.isEmpty {
                 let label: String
@@ -755,12 +844,31 @@ public final class AppViewModel: ObservableObject {
                     label = "[自动快照] 保存 \(autoTargets.count) 份文档"
                 }
                 if (try? GitService.commitDocuments(repoRoot: root, relativePaths: autoTargets, message: label)) != nil {
+                    lastKnownDiskFingerprints = captureDiskFingerprints(in: root)
+                    refreshRepositoryState()
                     showToast(label)
+                    return
                 }
             }
         }
 
-        refreshRepositoryState()
+        // 手动提交模式下：若外部刚保存了当前选中的文档（或刚保存了唯一一份文档），自动聚焦到最新工作区对比并刷新
+        let currentDirty = (try? GitService.workingTreeChanges(repoRoot: root)) ?? []
+        let dirtySet = Set(currentDirty.map(\.relativePath))
+        let actuallyDirtySaved = changedPaths.filter { dirtySet.contains($0) }
+
+        if let active = selectedDocumentPath, actuallyDirtySaved.contains(active) {
+            refreshRepositoryState(preferredDocName: active)
+            let name = (active as NSString).lastPathComponent
+            showToast("检测到「\(name)」已保存新修改，已自动刷新对比")
+        } else if actuallyDirtySaved.count == 1 {
+            let saved = actuallyDirtySaved[0]
+            refreshRepositoryState(preferredDocName: saved)
+            let name = (saved as NSString).lastPathComponent
+            showToast("检测到「\(name)」已保存新修改，已自动切换并刷新对比")
+        } else {
+            refreshRepositoryState()
+        }
     }
 
     // MARK: - Preferences & Toast

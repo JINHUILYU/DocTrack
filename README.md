@@ -6,7 +6,7 @@
 
 ## 安装与自动更新
 
-1. 从 [GitHub Releases](https://github.com/JINHUILYU/DocTrack/releases) 下载 `DocTrack-v1.0.0-macOS-universal.zip` 和 `SHA256SUMS.txt` 至同一目录。
+1. 从 [GitHub Releases](https://github.com/JINHUILYU/DocTrack/releases) 下载最新 `DocTrack-v*-macOS-universal.zip` 和 `SHA256SUMS.txt` 至同一目录。
 2. 在终端执行 `shasum -a 256 -c SHA256SUMS.txt`，核验输出为 `OK`。
 3. 解压后将 `DocTrack.app`（访达中自动显示本地化名称「文档版本管理」）移入 `/Applications`（应用程序）目录，即可通过聚焦搜索（Spotlight，`⌘Space` 搜索 `DocTrack` 或“文档版本管理”）直接启动。
 4. 应用启动后会在后台自动检测 GitHub 最新版本发布（也可通过菜单栏 **「文档版本管理」→「检查更新…」** 或界面内的检查更新按钮手动触发）。检测到新版本后支持在应用内一键下载、自动核验 `SHA256SUMS.txt` 与代码签名，并原地替换重启（旧版应用包自动移入系统废纸篓作为可恢复备份）。

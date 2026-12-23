@@ -781,6 +781,27 @@ private struct DocumentDiffDetailWorkspace: View {
 
                 Divider()
 
+                if vm.selectedDocumentHasHiddenWorkingChanges {
+                    HStack(spacing: 10) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(.orange)
+                        Text("当前正在对比历史提交版本，该文档在本地工作区有最新未提交修改。")
+                            .font(.system(size: 12.5, weight: .medium))
+                        Spacer()
+                        Button("立即查看最新未提交修改") {
+                            vm.switchToLatestWorkingChanges()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.orange.opacity(0.10))
+
+                    Divider()
+                }
+
                 // 3. 差异画布主体
                 switch vm.diffPayload {
                 case .none:
