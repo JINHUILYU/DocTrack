@@ -8,7 +8,7 @@
 
 1. 从 [GitHub Releases](https://github.com/JINHUILYU/DocTrack/releases) 下载 `DocTrack-v1.0.0-macOS-universal.zip` 和 `SHA256SUMS.txt` 至同一目录。
 2. 在终端执行 `shasum -a 256 -c SHA256SUMS.txt`，核验输出为 `OK`。
-3. 解压后将「文档版本管理」移入 `/Applications`（应用程序）目录即可通过聚焦搜索（Spotlight，`⌘Space` 搜索“文档版本管理”或 `DocTrack`）直接启动。
+3. 解压后将 `DocTrack.app`（访达中自动显示本地化名称「文档版本管理」）移入 `/Applications`（应用程序）目录，即可通过聚焦搜索（Spotlight，`⌘Space` 搜索 `DocTrack` 或“文档版本管理”）直接启动。
 4. 应用启动后会在后台自动检测 GitHub 最新版本发布（也可通过菜单栏 **「文档版本管理」→「检查更新…」** 或界面内的检查更新按钮手动触发）。检测到新版本后支持在应用内一键下载、自动核验 `SHA256SUMS.txt` 与代码签名，并原地替换重启（旧版应用包自动移入系统废纸篓作为可恢复备份）。
 
 当前安装包采用本地临时签名（ad hoc），未经 Apple 公证。若首次启动受门禁提示拦截，核验 SHA-256 无误后可在「系统设置」→「隐私与安全性」中允许打开。
@@ -36,7 +36,7 @@
 ```bash
 # 快速构建当前芯片架构应用包
 ./build.sh
-open "build/文档版本管理.app"
+open "build/DocTrack.app"
 
 # 构建 Apple Silicon + Intel 通用架构发布包与 SHA256SUMS.txt
 chmod +x package_release.sh

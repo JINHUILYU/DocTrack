@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>文档版本管理</string>
+    <string>DocTrack</string>
     <key>CFBundleExecutable</key>
     <string>DocTrack</string>
     <key>CFBundleIconFile</key>
@@ -15,7 +15,7 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>文档版本管理</string>
+    <string>DocTrack</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -24,8 +24,12 @@
     <string>1</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.productivity</string>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>MDItemKeywords</key>
+    <string>DocTrack,文档版本管理,Word,Excel,Git</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

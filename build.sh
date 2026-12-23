@@ -7,7 +7,7 @@ if [[ "${1:-}" == "--universal" ]]; then
     UNIVERSAL=1
 fi
 
-app="build/文档版本管理.app"
+app="build/DocTrack.app"
 mkdir -p "$app/Contents/MacOS" \
          "$app/Contents/Resources/zh-Hans.lproj" \
          "$app/Contents/Resources/en.lproj" \
@@ -24,7 +24,7 @@ EOF
 
 cat > "$app/Contents/Resources/en.lproj/InfoPlist.strings" <<'EOF'
 CFBundleName = "DocTrack";
-CFBundleDisplayName = "文档版本管理";
+CFBundleDisplayName = "DocTrack";
 EOF
 
 APP_SOURCES=(

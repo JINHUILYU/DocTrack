@@ -8,7 +8,7 @@ ZIP_NAME="DocTrack-v${VERSION}-macOS-universal.zip"
 ./build.sh --universal
 
 mkdir -p dist
-/usr/bin/ditto -c -k --sequesterRsrc --keepParent "build/文档版本管理.app" "dist/${ZIP_NAME}"
+/usr/bin/ditto -c -k --sequesterRsrc --keepParent "build/DocTrack.app" "dist/${ZIP_NAME}"
 
 (
     cd dist
